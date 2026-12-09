@@ -43,11 +43,27 @@ name = "WDR OWL"
 url = "https://www1.wdr.de/nachrichten/westfalen-lippe/uebersicht-westfalen-lippe-100.feed"
 region = true
 
-# Google News search covers nw.de, westfalen-blatt.de, radiobielefeld.de, hallo24 etc.
+# Google News search covers nw.de, westfalen-blatt.de, radiobielefeld.de, news.de etc.
+# Several short queries: one long OR-query returns inconsistent results.
 [[feed]]
 name = "Google News"
-url = "https://news.google.com/rss/search?q=(graffiti+OR+sprayer+OR+farbschmierereien+OR+beschmiert+OR+besprüht+OR+%22street+art%22)+(bielefeld+OR+gütersloh+OR+herford+OR+detmold+OR+lemgo+OR+%22bad+salzuflen%22+OR+ostwestfalen)+when:7d&hl=de&gl=DE&ceid=DE:de"
-region = true
+url = "https://news.google.com/rss/search?q=graffiti+bielefeld+when:7d&hl=de&gl=DE&ceid=DE:de"
+region = true    # publisher name counts (NW, Westfalen-Blatt …)
+
+[[feed]]
+name = "Google News"
+url = "https://news.google.com/rss/search?q=sprayer+bielefeld+when:7d&hl=de&gl=DE&ceid=DE:de"
+region = true    # publisher name counts (NW, Westfalen-Blatt …)
+
+[[feed]]
+name = "Google News"
+url = "https://news.google.com/rss/search?q=graffiti+(gütersloh+OR+herford+OR+detmold+OR+%22kreis+lippe%22+OR+ostwestfalen)+when:7d&hl=de&gl=DE&ceid=DE:de"
+region = true    # publisher name counts (NW, Westfalen-Blatt …)
+
+[[feed]]
+name = "Google News"
+url = "https://news.google.com/rss/search?q=(beschmiert+OR+farbschmierereien+OR+besprüht+OR+%22street+art%22)+(bielefeld+OR+gütersloh+OR+herford)+when:7d&hl=de&gl=DE&ceid=DE:de"
+region = true    # publisher name counts (NW, Westfalen-Blatt …)
 
 # ---- Filters (Python regex, case-insensitive, matched on title + text) ------
 [filter]
@@ -68,6 +84,11 @@ region = [
   'halle ?(\(|/)? ?westf', 'halle westfalen', '\bbünde\b', '\benger\b', '\bwerther\b', 'steinhagen',
   'oerlinghausen', 'leopoldshöhe', '\bverl\b', 'schlo(ß|ss) holte', 'rheda', 'harsewinkel', '\blöhne\b',
   '\bspenge\b', '\bvlotho\b', '\bminden\b', 'ostwestfalen', '(?-i:\bOWL\b)',
+  'horn-bad meinberg', '\bblomberg\b', '\bschieder', '\bbarntrup', 'extertal', 'kalletal', 'dörentrup',
+  'augustdorf', '\bschlangen\b', 'lippisch\w*',
+  # local publishers (Google News items carry the publisher name in their text)
+  'neue westfälische', 'westfalen-blatt', 'radio bielefeld', 'radio gütersloh', 'radio herford', 'radio lippe',
+  'haller kreisblatt', 'mindener tageblatt', 'die glocke', 'polizei-news bielefeld',
 ]
 
 # ---- Picture sources ---------------------------------------------------------

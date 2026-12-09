@@ -1,0 +1,46 @@
+# bielefeld-graffiti-bot
+
+Telegram bot that pushes Bielefeld/OWL graffiti news and photos of new pieces into a **private channel**.
+Runs locally as a systemd **user** timer (every 20 min, `Persistent=true` catches up after sleep).
+Plan: ~/.claude/plans/create-a-telegram-bot-wobbly-fox.md (approved 2026-12-09).
+
+Rule: read-only bot. It only delivers to the user's own chat. Never add any report/forward-to-police/moBiel
+feature (see memory "Never report to third parties").
+
+## Files
+- `bot.py` — one-shot run; `--dry-run`, `--max-age DAYS`, `--only NAME`, `--find-chat`, `--test`, `--resend N`, `--backtest`
+- `config.toml` — feeds, keyword/region regexes, Mastodon/Reddit/Instagram settings
+- `sources/` — feeds.py (RSS/Atom + presseportal photos), mastodon.py, reddit.py, instagram.py (opt-in)
+- `keys/` (700, gitignored): `telegram.env` (BOT_TOKEN, CHAT_ID), `reddit.env` (REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET),
+  `instagram.env` (IG_SESSIONID). Each file mode 600.
+- `state.sqlite` (gitignored) — seen ids/urls/normalized titles/image sha256, meta (instagram pause/last run)
+- `systemd/` — copy to ~/.config/systemd/user/
+
+## Sources (verified 2026-12-09)
+- presseportal RSS `dienststelle_<id>.rss2`: Polizei Bielefeld 12522, Gütersloh 23127, Herford 65846, Lippe 12727,
+  Bundespolizeidirektion Sankt Augustin 70116 (region-filtered). RSS text is truncated → bot fetches the release page.
+- WDR OWL Atom feed; Google News RSS search (covers nw.de, westfalen-blatt.de, radiobielefeld.de, news.de …).
+  nw.de returns 403 directly, westfalen-blatt/radiobielefeld have no RSS → Google News instead.
+- Mastodon public tag timelines on mastodon.social, norden.social (chaos.social = 422, pixelfed.social = 401).
+  Pixelfed posts (e.g. @streetartguetersloh@pixelfed.social) arrive federated via Mastodon.
+- Reddit only with an OAuth script app (unauthenticated = 403).
+- Instagram: unofficial `api/v1/tags/web_info` with the user's sessionid; max every 2 h; on auth error it posts one
+  warning to the channel and pauses until `keys/instagram.env` is changed.
+
+## Filter
+Strong words (graffiti, sprayer, besprüh-, beschmier-, schmiererei, tagger, street art, wandbild, mural …) or weak
+(sachbeschädigung, schriftzug, parole, hakenkreuz) + paint word. Region list for wide feeds; "OWL" only uppercase
+(#owl on Mastodon is the bird), never bare "Halle". `--backtest` must stay all OK.
+
+## Setup (user steps)
+1. Telegram: @BotFather → /newbot → token. Create a private channel, add the bot as admin (post messages),
+   post one message in the channel.
+2. `printf 'BOT_TOKEN=...\n' > keys/telegram.env; chmod 600 keys/telegram.env`
+3. `python3 bot.py --find-chat` → append `CHAT_ID=-100...` to keys/telegram.env; `python3 bot.py --test`
+4. Optional: reddit.com/prefs/apps → "script" app → keys/reddit.env; Instagram sessionid cookie → keys/instagram.env
+5. `cp systemd/* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now graffiti-bot.timer`
+6. `sudo loginctl enable-linger ash` (runs without being logged in)
+Logs: `journalctl --user -u graffiti-bot -n 50`
+
+## Status
+- 2026-12-09: built; backtest 6/6 OK; dry run over 60 days found 1 news + 3 Pixelfed photos. Waiting for bot token.

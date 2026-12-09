@@ -93,6 +93,7 @@ class Filter:
         if it.source.startswith("Instagram"):
             return True                                   # tags are already local graffiti tags
         if it.source == "Mastodon":
+            s = it.text                                   # not the handle (e.g. @streetartguetersloh posts kebab signs)
             modes = getattr(it, "mastodon_modes", set())
             return ("local" in modes and self.graffiti(s)) or ("graffiti" in modes and self.in_region(s))
         if it.source.startswith("Reddit"):
@@ -101,7 +102,8 @@ class Filter:
 
 
 def norm_title(t: str) -> str:
-    t = re.sub(r"^(POL|BPOL)-[A-Z]+:\s*", "", t, flags=re.I).lower()
+    # "POL-BI: X", "BPOL NRW: X", "Polizei-News Bielefeld, 03.12.26: X" -> "X" so mirrors dedupe
+    t = re.sub(r"^.{0,15}?(polizei|pol-|bpol)[^:]{0,45}:\s*", "", t, flags=re.I).lower()
     t = re.sub(r"[^a-z0-9äöüß]+", "", t)
     return "t:" + t[:80] if len(t) >= 20 else ""
 
@@ -239,10 +241,12 @@ def run(args: argparse.Namespace) -> int:
     items.sort(key=lambda i: i.date or datetime.now(timezone.utc))
     force = args.resend or 0
     candidates = []
+    this_run: set[str] = set()          # same story from several feeds/mirrors within one run
     for it in items:
-        keys = [it.uid, "u:" + it.url, norm_title(it.title) if it.kind == "news" else ""]
-        if not force and st.has(*keys):
+        keys = [k for k in (it.uid, "u:" + it.url, norm_title(it.title) if it.kind == "news" else "") if k]
+        if this_run.intersection(keys) or (not force and st.has(*keys)):
             continue
+        this_run.update(keys)
         if not force and it.date and it.date < cutoff:
             if not dry:
                 st.add(*keys)

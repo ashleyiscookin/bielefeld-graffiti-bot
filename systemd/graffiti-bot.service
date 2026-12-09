@@ -1,0 +1,14 @@
+[Unit]
+Description=Bielefeld/OWL graffiti news -> Telegram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bielefeld-graffiti-bot
+ExecStart=/usr/bin/python3 %h/bielefeld-graffiti-bot/bot.py
+TimeoutStartSec=15min
+Nice=10
+# light sandboxing (user unit)
+NoNewPrivileges=yes
+PrivateTmp=yes

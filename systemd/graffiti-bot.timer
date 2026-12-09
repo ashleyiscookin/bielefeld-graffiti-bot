@@ -1,0 +1,11 @@
+[Unit]
+Description=Run graffiti-bot every 20 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=20min
+RandomizedDelaySec=90
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -41,7 +41,7 @@ def fetch_feed(feed: dict) -> list[Item]:
             if s is not None and s.text:
                 src = f"{s.text.strip()} (via Google News)"
                 title = re.sub(r"\s+-\s+" + re.escape(s.text.strip()) + r"$", "", title)
-            desc = ""  # gnews description is only the title again
+            desc = src  # gnews description is only the title again; publisher name feeds the region filter
         enc = [e.get("url") for e in it.findall("enclosure") if (e.get("type") or "").startswith("image")]
         items.append(Item(source=src, uid=(it.findtext("guid") or link).strip(), title=title, url=link,
                           text=desc, date=_date(it.findtext("pubDate")), images=[u for u in enc if u],
