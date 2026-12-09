@@ -1,0 +1,92 @@
+# Bielefeld graffiti bot — sources and filters.
+# Secrets live in keys/*.env, never here.
+
+[general]
+max_age_days = 4          # ignore (and mark seen) items older than this
+send_pause_s = 3.2        # pause between Telegram sends (channel limit ~20/min)
+user_agent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+# ---- News feeds -------------------------------------------------------------
+# region = true  -> item must also mention a place in [filter].region
+[[feed]]
+name = "Polizei Bielefeld"
+url = "https://www.presseportal.de/rss/dienststelle_12522.rss2"
+presseportal = true
+region = false
+
+[[feed]]
+name = "Polizei Gütersloh"
+url = "https://www.presseportal.de/rss/dienststelle_23127.rss2"
+presseportal = true
+region = false
+
+[[feed]]
+name = "Polizei Herford"
+url = "https://www.presseportal.de/rss/dienststelle_65846.rss2"
+presseportal = true
+region = false
+
+[[feed]]
+name = "Polizei Lippe"
+url = "https://www.presseportal.de/rss/dienststelle_12727.rss2"
+presseportal = true
+region = false
+
+[[feed]]
+name = "Bundespolizei NRW"   # Direktion Sankt Augustin (covers DB trains/stations in OWL)
+url = "https://www.presseportal.de/rss/dienststelle_70116.rss2"
+presseportal = true
+region = true
+
+[[feed]]
+name = "WDR OWL"
+url = "https://www1.wdr.de/nachrichten/westfalen-lippe/uebersicht-westfalen-lippe-100.feed"
+region = true
+
+# Google News search covers nw.de, westfalen-blatt.de, radiobielefeld.de, hallo24 etc.
+[[feed]]
+name = "Google News"
+url = "https://news.google.com/rss/search?q=(graffiti+OR+sprayer+OR+farbschmierereien+OR+beschmiert+OR+besprüht+OR+%22street+art%22)+(bielefeld+OR+gütersloh+OR+herford+OR+detmold+OR+lemgo+OR+%22bad+salzuflen%22+OR+ostwestfalen)+when:7d&hl=de&gl=DE&ceid=DE:de"
+region = true
+
+# ---- Filters (Python regex, case-insensitive, matched on title + text) ------
+[filter]
+strong = [
+  'graffit\w*', '\w*sprayer\w*', '\bgespray\w*', '\bbespray\w*',
+  '\bbesprüh\w*', '\bsprühdose\w*', '\bsprühfarbe\w*', '\bfarbsprüh\w*',
+  '\bbeschmier\w*', '\w*schmiererei\w*', '\bfarbschmier\w*',
+  '\btagger\w*', '\bgetaggt\w*', 'street[- ]?art', 'urban art',
+  '\bwandbild\w*', '\bmurals?\b', '\bbombing\w*', '\bwhole ?(train|car)\b',
+]
+# weak words only count together with a paint word
+weak = ['sachbeschädigung\w*', '\bschriftz\w*', '\bparole\w*', '\bhakenkreuz\w*', '\bsymbole?\b']
+paint = ['\bfarb\w*', '\black\w*', '\bspray\w*', '\bsprüh\w*', '\bedding\w*', '\bfilzstift\w*', '\bmarker\w*']
+region = [
+  'bielefeld\w*', 'brackwede', 'sennestadt', 'schildesche', 'heepen', 'stieghorst', 'jöllenbeck',
+  'dornberg', 'gadderbaum', '\bsenne\b', 'sieker', 'baumheide', '\bmilse\b', 'gütersloh\w*',
+  'herford\w*', 'bad salzuflen', 'detmold', 'kreis lippe', '\blemgo\b', '\blage\b', 'bad oeynhausen',
+  'halle ?(\(|/)? ?westf', 'halle westfalen', '\bbünde\b', '\benger\b', '\bwerther\b', 'steinhagen',
+  'oerlinghausen', 'leopoldshöhe', '\bverl\b', 'schlo(ß|ss) holte', 'rheda', 'harsewinkel', '\blöhne\b',
+  '\bspenge\b', '\bvlotho\b', '\bminden\b', 'ostwestfalen', '(?-i:\bOWL\b)',
+]
+
+# ---- Picture sources ---------------------------------------------------------
+[mastodon]
+instances = ["mastodon.social", "norden.social"]   # chaos.social needs login (422)
+# posts under local tags must match graffiti words/tags; posts under graffiti tags must match region
+local_tags = ["bielefeld", "ostwestfalen", "gütersloh", "herford"]   # not "owl" (the bird)
+graffiti_tags = ["graffiti", "streetart", "graffitigermany", "trainbombing"]
+
+[reddit]                    # needs keys/reddit.env (REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET)
+local_subs = ["bielefeld", "OWL", "guetersloh"]   # keyword-filtered
+search = [                  # graffiti subs, searched for place names
+  { sub = "Graffiti", q = "bielefeld OR gütersloh OR herford OR ostwestfalen OR OWL" },
+  { sub = "graffhunt", q = "bielefeld OR gütersloh OR herford" },
+  { sub = "streetart", q = "bielefeld" },
+]
+
+[instagram]                 # opt-in: needs keys/instagram.env (IG_SESSIONID)
+tags = ["bielefeldgraffiti", "graffitibielefeld", "bielefeldstreetart", "streetartbielefeld",
+        "owlgraffiti", "bielefeldtags", "guetersloh_graffiti", "herfordgraffiti"]
+min_interval_h = 2
+per_tag = 9
