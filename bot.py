@@ -156,6 +156,8 @@ def caption(it: Item, limit: int) -> str:
     link = f'<a href="{esc(it.url)}">Link</a>'
     room = limit - len(head) - len(meta) - len(link) - 80
     body = re.sub(r"\s+", " ", it.text).strip()
+    if body == it.source:               # Google News items carry only the publisher name as text
+        body = ""
     body = esc(body[: max(room, 0)] + ("…" if len(body) > room else "")) if room > 40 else ""
     return "\n".join(x for x in (head, meta, body, link) if x)
 
