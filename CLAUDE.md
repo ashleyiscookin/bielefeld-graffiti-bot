@@ -1,7 +1,9 @@
 # bielefeld-graffiti-bot
 
 Bot that pushes Bielefeld/OWL graffiti news and photos of new pieces to the user's phone via **ntfy** push (ntfy.sh, no account); Telegram optional later (DM).
-Runs locally as a systemd **user** timer (every 20 min, `Persistent=true` catches up after sleep).
+Runs in the **cloud**: GitHub Actions, private repo ashleyiscookin/bielefeld-graffiti-bot, `.github/workflows/bot.yml`
+(every 30 min at :07/:37 to stay in the free 2000 min/month; secret NTFY_TOPIC; dedupe state via Actions cache).
+The local systemd user timer (`systemd/`) still exists but is **disabled** — don't run both, or every push arrives twice.
 Plan: ~/.claude/plans/create-a-telegram-bot-wobbly-fox.md (approved 2026-12-09).
 
 Rule: read-only bot. It only delivers to the user's own chat. Never add any report/forward-to-police/moBiel
@@ -48,3 +50,5 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
 - 2026-12-10: user can't log in to Telegram → ntfy delivery added; `--test` push (text + picture) confirmed stored on ntfy.sh.
   Phone: ntfy app (F-Droid build) installed + subscribed (via "+" dialog, not deep link), live picture push verified 07:13.
   Deployed 07:15: master fast-forwarded, timer enabled (first run: 405 fetched, 0 matched). Linger still off.
+- 2026-12-10 07:27: moved to GitHub Actions (user request); first cloud run OK (399 fetched, 0 matched; one Google News
+  query got 429 from GitHub's IP). Local timer disabled. Push to master with `git -c 'credential.helper=!gh auth git-credential' push`.
