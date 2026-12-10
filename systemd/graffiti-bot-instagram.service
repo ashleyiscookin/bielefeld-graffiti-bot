@@ -1,5 +1,5 @@
 [Unit]
-Description=Graffiti bot: Instagram hashtags only (home IP; the rest runs on GitHub Actions)
+Description=Graffiti bot: Instagram accounts only (home IP; the rest runs on GitHub Actions)
 Wants=network-online.target
 After=network-online.target
 
