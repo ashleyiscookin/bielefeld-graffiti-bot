@@ -47,4 +47,4 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
 - 2026-12-09: built; backtest 6/6 OK; dry run over 60 days found 1 news + 3 Pixelfed photos. Waiting for bot token.
 - 2026-12-10: user can't log in to Telegram → ntfy delivery added; `--test` push (text + picture) confirmed stored on ntfy.sh.
   Phone: ntfy app (F-Droid build) installed + subscribed (via "+" dialog, not deep link), live picture push verified 07:13.
-  Remaining: fast-forward main checkout, install timer, enable-linger.
+  Deployed 07:15: master fast-forwarded, timer enabled (first run: 405 fetched, 0 matched). Linger still off.
