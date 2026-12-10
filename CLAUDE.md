@@ -1,6 +1,6 @@
 # bielefeld-graffiti-bot
 
-Telegram bot that pushes Bielefeld/OWL graffiti news and photos of new pieces into a **private channel**.
+Bot that pushes Bielefeld/OWL graffiti news and photos of new pieces to the user's phone via **ntfy** push (ntfy.sh, no account); Telegram optional later (DM).
 Runs locally as a systemd **user** timer (every 20 min, `Persistent=true` catches up after sleep).
 Plan: ~/.claude/plans/create-a-telegram-bot-wobbly-fox.md (approved 2026-12-09).
 
@@ -11,7 +11,8 @@ feature (see memory "Never report to third parties").
 - `bot.py` — one-shot run; `--dry-run`, `--max-age DAYS`, `--only NAME`, `--find-chat`, `--test`, `--resend N`, `--backtest`
 - `config.toml` — feeds, keyword/region regexes, Mastodon/Reddit/Instagram settings
 - `sources/` — feeds.py (RSS/Atom + presseportal photos), mastodon.py, reddit.py, instagram.py (opt-in)
-- `keys/` (700, gitignored): `telegram.env` (BOT_TOKEN, CHAT_ID), `reddit.env` (REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET),
+- `notify.py` — delivery: Ntfy + Fanout (Telegram class still in bot.py); both active if both keys exist
+- `keys/` (700, gitignored): `ntfy.env` (NTFY_TOPIC=owl-graffiti-<random>; the topic name is the secret), `telegram.env` (BOT_TOKEN, CHAT_ID), `reddit.env` (REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET),
   `instagram.env` (IG_SESSIONID). Each file mode 600.
 - `state.sqlite` (gitignored) — seen ids/urls/normalized titles/image sha256, meta (instagram pause/last run)
 - `systemd/` — copy to ~/.config/systemd/user/
@@ -44,3 +45,5 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
 
 ## Status
 - 2026-12-09: built; backtest 6/6 OK; dry run over 60 days found 1 news + 3 Pixelfed photos. Waiting for bot token.
+- 2026-12-10: user can't log in to Telegram → ntfy delivery added; `--test` push (text + picture) confirmed stored on ntfy.sh.
+  Phone: needs ntfy app (F-Droid io.heckel.ntfy) subscribed to the topic in keys/ntfy.env.
