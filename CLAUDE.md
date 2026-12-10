@@ -1,7 +1,7 @@
 # bielefeld-graffiti-bot
 
 Bot that pushes Bielefeld/OWL graffiti news and photos of new pieces to the user's phone via **ntfy** push (ntfy.sh, no account); Telegram optional later (DM).
-Runs in the **cloud**: GitHub Actions, **public** repo ashleyiscookin/bielefeld-graffiti-bot, `.github/workflows/bot.yml`
+Runs in the **cloud**: GitHub Actions, **public** repo ashleyiscookin/bielefeld-graffiti-bot, `.github/workflows/graffiti-bot.yml`
 (every 20 min at :07/:27/:47, unlimited minutes because public; disabled by GitHub after 60 days without commits; secret NTFY_TOPIC; dedupe state via Actions cache).
 The local systemd user timer (`systemd/`) is **enabled again** (2026-12-10) while the recreated repo has no registered workflow. Once cloud runs work, disable it — don't run both, or every push arrives twice.
 Plan: ~/.claude/plans/create-a-telegram-bot-wobbly-fox.md (approved 2026-12-09).
@@ -53,4 +53,4 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
 - 2026-12-10 07:27: moved to GitHub Actions (user request); first cloud run OK (399 fetched, 0 matched; one Google News
   query got 429 from GitHub's IP). Local timer disabled. Push to master with `git -c 'credential.helper=!gh auth git-credential' push`.
 - 2026-12-10 07:40: repo deleted + recreated public with scrubbed history (no device names); NTFY_TOPIC secret set again.
-  If a new repo shows 0 workflows, push any commit to register .github/workflows/bot.yml.
+  If a new repo shows 0 workflows, push any commit to register the workflow (renaming the file also forces a rescan).
