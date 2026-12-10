@@ -49,7 +49,7 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
 - 2026-12-09: built; backtest 6/6 OK; dry run over 60 days found 1 news + 3 Pixelfed photos. Waiting for bot token.
 - 2026-12-10: user can't log in to Telegram → ntfy delivery added; `--test` push (text + picture) confirmed stored on ntfy.sh.
   Phone: ntfy app (F-Droid build) installed + subscribed (via "+" dialog, not deep link), live picture push verified 07:13.
-  Deployed 07:15: master fast-forwarded, timer enabled (first run: 405 fetched, 0 matched). Linger still off.
+  Deployed 07:15: master fast-forwarded, timer enabled (first run: 405 fetched, 0 matched). Linger enabled 2026-12-10.
 - 2026-12-10 07:27: moved to GitHub Actions (user request); first cloud run OK (399 fetched, 0 matched; one Google News
   query got 429 from GitHub's IP). Local timer disabled. Push to master with `git -c 'credential.helper=!gh auth git-credential' push`.
 - 2026-12-10 07:40: repo deleted + recreated public with scrubbed history (no device names); NTFY_TOPIC secret set again.
