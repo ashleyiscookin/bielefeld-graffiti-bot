@@ -108,7 +108,11 @@ search = [                  # graffiti subs, searched for place names
 
 [instagram]                 # opt-in: needs keys/instagram.env (IG_SESSIONID, ideally IG_COOKIES + IG_UA)
 # accounts to follow (edit freely; unknown names just log a 404)
-accounts = ["streetart.bielefeld", "thebeautyandthestreets", "bigjosh.graffiti"]   # graffiti.bielefeld: server error (private?)
+accounts = [
+    "streetart.bielefeld", "thebeautyandthestreets", "bigjosh.graffiti", "walls.of.women",
+    "hall_of_fame_bielefeld", "hoch2wei",                        # legal Hall of Fame, Mindener Str. + its association
+    "613crew.bielefeld", "johnny_raider", "prophret", "birth_mp_s2k", "syck_one", "einsyckartig",  # Bielefeld writers/crews
+]   # not usable (server error, private?): graffiti.bielefeld, bohneemil; kampagne24 mostly not local
 profile_doc_id = "30256722173933552"   # PolarisProfilePostsQuery (2026-12-10; Instagram rotates these)
 # hashtag search: only runs when tag_doc_id is set (PolarisKeywordSearchExplorePageRelayQuery was
 # 30002314729354907 but answered 302 on 2026-12-10, so it stays off)
