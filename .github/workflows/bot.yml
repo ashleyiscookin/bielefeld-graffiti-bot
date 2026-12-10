@@ -5,9 +5,9 @@
 name: graffiti-bot
 on:
   schedule:
-    # every 30 min: private repos get 2000 free Actions min/month and each run bills >=1 min
-    # (48 runs/day ~ 1440 min). GitHub may delay/skip scheduled runs under load.
-    - cron: "7,37 * * * *"
+    # every 20 min (user's choice 2026-12-10). Each run bills >=1 Actions minute: 72 runs/day ~ 2160 min/month,
+    # just over the 2000 free minutes for private repos. GitHub may delay/skip scheduled runs under load.
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:
 concurrency:
   group: graffiti-bot
