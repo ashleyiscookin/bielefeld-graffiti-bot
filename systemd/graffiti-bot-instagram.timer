@@ -1,0 +1,11 @@
+[Unit]
+Description=Graffiti bot Instagram check (hourly; the module itself fetches at most every 2 h)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

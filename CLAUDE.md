@@ -54,3 +54,5 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
   query got 429 from GitHub's IP). Local timer disabled. Push to master with `git -c 'credential.helper=!gh auth git-credential' push`.
 - 2026-12-10 07:40: repo deleted + recreated public with scrubbed history (no device names); NTFY_TOPIC secret set again.
   If a new repo shows 0 workflows, push any commit to register the workflow (renaming the file also forces a rescan).
+- 2026-12-10: Instagram runs on the laptop only (home IP): `graffiti-bot-instagram.timer` → `bot.py --only instagram` hourly,
+  module fetches at most every 2 h. Cloud never sees IG_SESSIONID, so no source runs in both places. Needs keys/instagram.env.
