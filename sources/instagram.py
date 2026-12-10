@@ -65,7 +65,11 @@ def _client(env: dict) -> requests.Session:
 
 # ---------------------------------------------------------------- parsing
 def _best(cands: list) -> str | None:
-    return cands[0]["url"] if cands else None
+    """Largest version up to 1080 px wide (full size is often > ntfy's 2 MB limit)."""
+    if not cands:
+        return None
+    ok = [c for c in cands if 0 < (c.get("width") or 0) <= 1080]
+    return max(ok, key=lambda c: c["width"])["url"] if ok else cands[-1]["url"]
 
 
 def _item_v1(m: dict, source: str) -> Item | None:

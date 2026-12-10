@@ -55,14 +55,26 @@ class Ntfy:
             p["actions"] = f"view, Öffnen, {click}"
         self._post(p)
 
+    MAX_FILE = 2_000_000      # ntfy.sh free tier: 2 MiB per attachment, 20 MiB stored per IP for 3 h
+    MAX_IMAGES = 4
+
     def photos(self, imgs: list[bytes], caption: str) -> None:
         title, body, click = html_to_ntfy(caption)
+        imgs = [b for b in imgs if len(b) <= self.MAX_FILE][: self.MAX_IMAGES]
+        if not imgs:
+            raise RuntimeError("ntfy: all pictures over the 2 MB attachment limit")
         for i, b in enumerate(imgs):           # ntfy has no albums: one notification per picture
             p = {"title": title if i == 0 else f"{title} ({i + 1}/{len(imgs)})",
                  "message": body if i == 0 else " ", "filename": f"bild{i + 1}.jpg"}
             if click:
                 p["click"] = click
-            self._post(p, data=b, method="PUT")
+            try:
+                self._post(p, data=b, method="PUT")
+            except RuntimeError as e:
+                if i == 0:
+                    raise                      # caller falls back to a text-only push
+                print(f"ntfy: picture {i + 1} not sent ({e}); text already delivered", file=sys.stderr)
+                return
 
 
 class Fanout:
