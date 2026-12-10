@@ -49,7 +49,7 @@ class Ntfy:
 
     def text(self, msg: str, preview: bool = True) -> None:
         title, body, click = html_to_ntfy(msg)
-        p = {"title": title, "message": body, "tags": "art"}
+        p = {"title": title, "message": body}
         if click:
             p["click"] = click
             p["actions"] = f"view, Öffnen, {click}"
@@ -59,7 +59,7 @@ class Ntfy:
         title, body, click = html_to_ntfy(caption)
         for i, b in enumerate(imgs):           # ntfy has no albums: one notification per picture
             p = {"title": title if i == 0 else f"{title} ({i + 1}/{len(imgs)})",
-                 "message": body if i == 0 else " ", "filename": f"bild{i + 1}.jpg", "tags": "art"}
+                 "message": body if i == 0 else " ", "filename": f"bild{i + 1}.jpg"}
             if click:
                 p["click"] = click
             self._post(p, data=b, method="PUT")
