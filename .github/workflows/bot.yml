@@ -5,7 +5,9 @@
 name: graffiti-bot
 on:
   schedule:
-    - cron: "*/20 * * * *"     # GitHub may delay/skip runs under load
+    # every 30 min: private repos get 2000 free Actions min/month and each run bills >=1 min
+    # (48 runs/day ~ 1440 min). GitHub may delay/skip scheduled runs under load.
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 concurrency:
   group: graffiti-bot
@@ -14,14 +16,12 @@ permissions:
   contents: read
 jobs:
   run:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install requests
+      # runner's own python3 (3.12 on ubuntu-24.04) — skips setup-python to keep the run short
+      - run: python3 -c "import requests" 2>/dev/null || pip3 install --user --break-system-packages requests
       - name: Restore dedupe state
         uses: actions/cache/restore@v4
         with:
@@ -41,7 +41,7 @@ jobs:
           [ -n "$BOT_TOKEN" ] && printf 'BOT_TOKEN=%s\nCHAT_ID=%s\n' "$BOT_TOKEN" "$CHAT_ID" > keys/telegram.env
           [ -n "$REDDIT_CLIENT_ID" ] && printf 'REDDIT_CLIENT_ID=%s\nREDDIT_CLIENT_SECRET=%s\n' "$REDDIT_CLIENT_ID" "$REDDIT_CLIENT_SECRET" > keys/reddit.env
           true
-      - run: python bot.py
+      - run: python3 bot.py
       - name: Save dedupe state
         if: always()
         uses: actions/cache/save@v4
