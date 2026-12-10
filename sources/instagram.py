@@ -9,13 +9,18 @@ keys/instagram.env:
   IG_COOKIES=a=1; b=2; ...    optional: full instagram.com cookie set from Firefox (preferred)
   IG_UA=Mozilla/5.0 ...       optional: the same browser's User-Agent (fingerprint should match the cookie)
 
-Two modes (config.toml [instagram]):
-  accounts = [...]  newest posts of these profiles (feed/user → fallback web_profile_info)
-  tags = [...]      hashtag search via the web GraphQL query `tag_doc_id` (doc ids rotate; empty = off)
+How (verified 2026-12-10): load one profile page like a browser → take LSD / DTSG / actorID tokens →
+POST /graphql/query with the web app's query ids (they rotate; when posts stop arriving, look them up again:
+grep the static.cdninstagram.com JS bundles for `<QueryName>_instagramRelayOperation`).
+  accounts = [...]  newest posts via PolarisProfilePostsQuery (`profile_doc_id`)
+  tags = [...]      hashtag search via PolarisKeywordSearchExplorePageRelayQuery (`tag_doc_id`; empty = off —
+                    it answered 302 → / on 2026-12-10, so it is off)
+The old REST endpoints (tags/web_info, feed/user/…/username, top_serp) return 404; web_profile_info is 429-throttled.
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 
@@ -58,24 +63,6 @@ def _client(env: dict) -> requests.Session:
     return s
 
 
-def _call(s: requests.Session, method: str, url: str, what: str, **kw) -> dict | None:
-    """JSON reply, None for 404/other soft errors; raises on auth problems and 429."""
-    r = s.request(method, url, timeout=25, allow_redirects=False, **kw)
-    head = r.text[:3000]
-    if r.status_code in (401, 403) or r.is_redirect or "challenge_required" in head \
-            or '"require_login":true' in head or "checkpoint_required" in head:
-        raise InstagramAuthError(f"{what}: HTTP {r.status_code} — session expired or challenged")
-    if r.status_code == 429:
-        raise RateLimited(what)
-    if r.status_code != 200:
-        print(f"instagram {what}: HTTP {r.status_code}", file=sys.stderr)
-        return None
-    try:
-        return r.json()
-    except ValueError:
-        raise InstagramAuthError(f"{what}: non-JSON reply (login page?)")
-
-
 # ---------------------------------------------------------------- parsing
 def _best(cands: list) -> str | None:
     return cands[0]["url"] if cands else None
@@ -102,23 +89,6 @@ def _item_v1(m: dict, source: str) -> Item | None:
                 images=imgs[:10], author=user, kind="photo")
 
 
-def _item_graph(n: dict, source: str, user: str) -> Item | None:
-    """Graph node (web_profile_info edge_owner_to_timeline_media)."""
-    kids = [e["node"] for e in (n.get("edge_sidecar_to_children") or {}).get("edges", [])] or [n]
-    imgs = [k["display_url"] for k in kids if not k.get("is_video") and k.get("display_url")]
-    if not imgs:
-        return None
-    caps = (n.get("edge_media_to_caption") or {}).get("edges", [])
-    cap = caps[0]["node"].get("text", "") if caps else ""
-    loc = (n.get("location") or {}).get("name", "")
-    code = n.get("shortcode")
-    ts = n.get("taken_at_timestamp")
-    return Item(source=source, uid="ig:" + str(code or n.get("id")),
-                title=f"@{user}" + (f" · {loc}" if loc else ""),
-                url=f"{BASE}/p/{code}/", text=cap[:600], date=utc(ts) if ts else None,
-                images=imgs[:10], author=user, kind="photo")
-
-
 def _find_medias(obj, out: list, depth: int = 0) -> None:
     """Collect media dicts anywhere in a GraphQL reply (its shape changes between doc ids)."""
     if depth > 12:
@@ -135,28 +105,77 @@ def _find_medias(obj, out: list, depth: int = 0) -> None:
 
 
 # ---------------------------------------------------------------- fetchers
-def _account(s: requests.Session, user: str, n: int) -> list[Item]:
+# Relay "provided variables" the web app sends with PolarisProfilePostsQuery (2026-12).
+_PV_ON = ["PolarisCannesGuardianExperienceEnabled", "PolarisCommunityNoteStoriesLabelEnabled", "PolarisLegalReportEnabled",
+          "PolarisLinksInMediaEnabled", "PolarisMultiCaptionCarouselEnabled", "PolarisProductTagIndicatorEnabled",
+          "PolarisProfileInformTreatmentBannerEnabled", "PolarisProfileRingsGradientEnabled",
+          "PolarisRepostsConsumptionEnabled", "PolarisShortDramaEnabled", "PolarisThreadsStyleCommentsEnabled",
+          "PolarisWebSchoolsEnabled"]
+_PV_OFF = ["PolarisSEOIsCrawler", "PolarisReelsRecoDebugOverlayEnabled"]
+
+
+def _tokens(s: requests.Session, user: str) -> dict:
+    """Load one profile page like a browser and take the per-session form tokens from it."""
+    r = s.get(f"{BASE}/{user}/", timeout=30, allow_redirects=False, headers={
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "none",
+        "x-requested-with": None, "x-ig-app-id": None, "x-csrftoken": None})
+    if r.status_code == 429:
+        raise RateLimited("page")
+    page = r.text
+
+    def tok(name: str) -> str:
+        m = re.search(r'"%s",\[\],\{"token":"([^"]+)"' % name, page)
+        return m.group(1) if m else ""
+    av = re.search(r'"actorID":"(\d+)"', page)
+    t = {"lsd": tok("LSD"), "fb_dtsg": tok("DTSGInitialData"), "av": av.group(1) if av else ""}
+    if r.is_redirect or not t["fb_dtsg"] or not t["av"] or t["av"] == "0":
+        raise InstagramAuthError(f"profile page HTTP {r.status_code}: not logged in (cookie expired or challenged)")
+    return t
+
+
+def _gql(s: requests.Session, t: dict, name: str, doc_id: str, variables: dict, referer: str, what: str) -> dict | None:
+    r = s.post(f"{BASE}/graphql/query", timeout=30, allow_redirects=False,
+               data={"av": t["av"], "__d": "www", "__user": "0", "__a": "1", "__comet_req": "7",
+                     "fb_dtsg": t["fb_dtsg"], "lsd": t["lsd"], "fb_api_caller_class": "RelayModern",
+                     "fb_api_req_friendly_name": name, "server_timestamps": "true", "doc_id": doc_id,
+                     "variables": json.dumps(variables, separators=(",", ":"))},
+               headers={"Content-Type": "application/x-www-form-urlencoded", "X-FB-Friendly-Name": name,
+                        "X-FB-LSD": t["lsd"], "X-ASBD-ID": "359341", "Origin": BASE, "Referer": referer,
+                        "x-requested-with": None})
+    head = r.text[:3000]
+    if r.status_code in (401, 403) or "challenge_required" in head or "checkpoint_required" in head \
+            or '"require_login":true' in head:
+        raise InstagramAuthError(f"{what}: HTTP {r.status_code} — session expired or challenged")
+    if r.status_code == 429:
+        raise RateLimited(what)
+    try:
+        j = r.json() if r.status_code == 200 else None
+    except ValueError:
+        j = None
+    if j is None or j.get("errors"):
+        msg = (j or {}).get("errors", [{}])[0].get("message", "") if j else ""
+        print(f"instagram {what}: HTTP {r.status_code} {r.headers.get('location', '')} {msg[:80]}".rstrip(),
+              file=sys.stderr)
+        return None
+    return j.get("data") or {}
+
+
+def _account(s: requests.Session, t: dict, user: str, n: int, doc_id: str) -> list[Item]:
+    v = {"data": {"count": 12, "include_reel_media_seen_timestamp": True, "include_relationship_info": True,
+                  "latest_besties_reel_media": True, "latest_reel_media": True}, "username": user}
+    v.update({f"__relay_internal__pv__{p}relayprovider": True for p in _PV_ON})
+    v.update({f"__relay_internal__pv__{p}relayprovider": False for p in _PV_OFF})
+    d = _gql(s, t, "PolarisProfilePostsQuery", doc_id, v, f"{BASE}/{user}/", f"@{user}")
+    edges = ((d or {}).get("xdt_api__v1__feed__user_timeline_graphql_connection") or {}).get("edges", [])
     src = f"Instagram @{user}"
-    d = _call(s, "GET", f"{BASE}/api/v1/feed/user/{user}/username/", f"@{user}", params={"count": n})
-    if d and d.get("items"):
-        return [i for i in (_item_v1(m, src) for m in d["items"][:n]) if i]
-    d = _call(s, "GET", f"{BASE}/api/v1/users/web_profile_info/", f"@{user} profile", params={"username": user})
-    u = ((d or {}).get("data") or {}).get("user") or {}
-    if u.get("is_private"):
-        print(f"instagram @{user}: private account, skipped", file=sys.stderr)
-        return []
-    edges = (u.get("edge_owner_to_timeline_media") or {}).get("edges", [])
-    return [i for i in (_item_graph(e["node"], src, user) for e in edges[:n]) if i]
+    return [i for i in (_item_v1(e["node"], src) for e in edges[:n]) if i]
 
 
-def _tag(s: requests.Session, tag: str, doc_id: str, n: int) -> list[Item]:
-    variables = {"data": {"context": "blended", "include_reel": "true", "query": f"#{tag}",
-                          "rank_token": "", "search_session_id": "", "search_surface": "web_top_serp"},
-                 "hasQuery": True}
-    d = _call(s, "POST", f"{BASE}/graphql/query", f"#{tag}",
-              data={"doc_id": doc_id, "variables": json.dumps(variables, separators=(",", ":"))},
-              headers={"Content-Type": "application/x-www-form-urlencoded",
-                       "Referer": f"{BASE}/explore/search/keyword/?q=%23{tag}"})
+def _tag(s: requests.Session, t: dict, tag: str, n: int, doc_id: str) -> list[Item]:
+    v = {"query": f"#{tag}", "search_session_id": "", "serp_session_id": ""}
+    d = _gql(s, t, "PolarisKeywordSearchExplorePageRelayQuery", doc_id, v,
+             f"{BASE}/explore/search/keyword/?q=%23{tag}", f"#{tag}")
     medias: list[dict] = []
     _find_medias(d or {}, medias)
     seen, out = set(), []
@@ -171,19 +190,23 @@ def _tag(s: requests.Session, tag: str, doc_id: str, n: int) -> list[Item]:
 def fetch(cfg: dict, env: dict) -> list[Item]:
     if not env.get("IG_SESSIONID"):
         return []
+    accounts = cfg.get("accounts", [])
+    tags = cfg.get("tags", []) if cfg.get("tag_doc_id") else []
+    if not accounts and not tags:
+        return []
     s = _client(env)
     pause = cfg.get("pause_s", 8)
     n = cfg.get("per_source", 9)
-    jobs = [("acct", a) for a in cfg.get("accounts", [])]
-    if cfg.get("tag_doc_id"):
-        jobs += [("tag", t) for t in cfg.get("tags", [])]
     out: list[Item] = []
-    for i, (kind, name) in enumerate(jobs):
-        if i:
+    try:
+        t = _tokens(s, accounts[0] if accounts else "explore")
+        jobs = [("acct", a) for a in accounts] + [("tag", g) for g in tags]
+        for kind, name in jobs:
             time.sleep(pause)
-        try:
-            out += _account(s, name, n) if kind == "acct" else _tag(s, name, cfg["tag_doc_id"], n)
-        except RateLimited as e:
-            print(f"instagram: rate limited at {e}, stopping this round", file=sys.stderr)
-            break
+            if kind == "acct":
+                out += _account(s, t, name, n, cfg.get("profile_doc_id", "30256722173933552"))
+            else:
+                out += _tag(s, t, name, n, cfg["tag_doc_id"])
+    except RateLimited as e:
+        print(f"instagram: rate limited at {e}, stopping this round", file=sys.stderr)
     return out

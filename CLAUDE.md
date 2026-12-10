@@ -15,7 +15,7 @@ feature (see memory "Never report to third parties").
 - `sources/` — feeds.py (RSS/Atom + presseportal photos), mastodon.py, reddit.py, instagram.py (opt-in)
 - `notify.py` — delivery: Ntfy + Fanout (Telegram class still in bot.py); both active if both keys exist
 - `keys/` (700, gitignored): `ntfy.env` (NTFY_TOPIC=owl-graffiti-<random>; the topic name is the secret), `telegram.env` (BOT_TOKEN, CHAT_ID), `reddit.env` (REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET),
-  `instagram.env` (IG_SESSIONID). Each file mode 600.
+  `instagram.env` (IG_SESSIONID, IG_COOKIES, IG_UA). Each file mode 600.
 - `state.sqlite` (gitignored) — seen ids/urls/normalized titles/image sha256, meta (instagram pause/last run)
 - `systemd/` — copy to ~/.config/systemd/user/
 
@@ -27,8 +27,12 @@ feature (see memory "Never report to third parties").
 - Mastodon public tag timelines on mastodon.social, norden.social (chaos.social = 422, pixelfed.social = 401).
   Pixelfed posts (e.g. @streetartguetersloh@pixelfed.social) arrive federated via Mastodon.
 - Reddit only with an OAuth script app (unauthenticated = 403).
-- Instagram: unofficial `api/v1/tags/web_info` with the user's sessionid; max every 2 h; on auth error it posts one
-  warning to the channel and pauses until `keys/instagram.env` is changed.
+- Instagram (laptop only, second account's Firefox cookies): follows `accounts` in config.toml via the web GraphQL
+  query PolarisProfilePostsQuery (`profile_doc_id`; ids rotate — re-find them by grepping the static.cdninstagram.com
+  JS bundles for `PolarisProfilePostsQuery_instagramRelayOperation`). Old REST endpoints (tags/web_info, feed/user,
+  top_serp) are 404 since 2026-12; hashtag search (PolarisKeywordSearchExplorePageRelayQuery) answers 302 → off.
+  Max every 2 h, 8 s between requests; on auth error one warning push, then pauses until `keys/instagram.env` changes.
+  `keys/instagram.env`: IG_SESSIONID, IG_COOKIES (full cookie set), IG_UA (Firefox UA) — rewrite all three from Firefox.
 
 ## Filter
 Strong words (graffiti, sprayer, besprüh-, beschmier-, schmiererei, tagger, street art, wandbild, mural …) or weak
@@ -56,3 +60,4 @@ Logs: `journalctl --user -u graffiti-bot -n 50`
   If a new repo shows 0 workflows, push any commit to register the workflow (renaming the file also forces a rescan).
 - 2026-12-10: Instagram runs on the laptop only (home IP): `graffiti-bot-instagram.timer` → `bot.py --only instagram` hourly,
   module fetches at most every 2 h. Cloud never sees IG_SESSIONID, so no source runs in both places. Needs keys/instagram.env.
+- 2026-12-10: Instagram rebuilt on GraphQL (accounts work; hashtag search off). Timer `graffiti-bot-instagram.timer` enabled.
