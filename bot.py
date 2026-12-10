@@ -233,10 +233,11 @@ def run(args: argparse.Namespace) -> int:
     st = State(HERE / "state.sqlite")
     tg = None
     if not dry:
-        if not (env.get("BOT_TOKEN") and env.get("CHAT_ID")):
-            print("keys/telegram.env needs BOT_TOKEN and CHAT_ID (use --dry-run to test without)", file=sys.stderr)
+        tg = make_sender(env, gen.get("send_pause_s", 3.2))
+        if tg is None:
+            print("no delivery configured: keys/ntfy.env (NTFY_TOPIC) and/or keys/telegram.env "
+                  "(BOT_TOKEN, CHAT_ID); use --dry-run to test without", file=sys.stderr)
             return 2
-        tg = Telegram(env["BOT_TOKEN"], env["CHAT_ID"], gen.get("send_pause_s", 3.2))
 
     cutoff = datetime.now(timezone.utc) - timedelta(days=args.max_age or gen.get("max_age_days", 4))
     items = collect(cfg, env, st, args.only or "", tg, dry)
@@ -324,10 +325,35 @@ def find_chat() -> int:
     return 0
 
 
+def make_sender(env: dict, pause: float):
+    """ntfy and/or Telegram, whichever has keys. None if neither."""
+    from notify import Fanout, Ntfy
+    backends = []
+    if env.get("NTFY_TOPIC"):
+        backends.append(Ntfy(env["NTFY_TOPIC"], env.get("NTFY_SERVER", "https://ntfy.sh"), env.get("NTFY_TOKEN", ""), pause))
+    if env.get("BOT_TOKEN") and env.get("CHAT_ID"):
+        backends.append(Telegram(env["BOT_TOKEN"], env["CHAT_ID"], pause))
+    return Fanout(backends) if backends else None
+
+
+def _test_png() -> bytes:
+    """64x64 orange square, so the test shows that pictures arrive."""
+    import struct
+    import zlib
+    raw = b"".join(b"\x00" + b"\xff\x66\x00" * 64 for _ in range(64))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))  # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
 def test() -> int:
     env = load_env()
-    tg = Telegram(env["BOT_TOKEN"], env["CHAT_ID"], 0)
-    tg.text("✅ Graffiti-Bot verbunden. Neue Meldungen und Bilder aus Bielefeld/OWL kommen hier rein.")
+    tg = make_sender(env, 1)
+    if tg is None:
+        print("no delivery configured (keys/ntfy.env or keys/telegram.env)", file=sys.stderr)
+        return 2
+    tg.text("✅ <b>Graffiti-Bot verbunden</b>\nNeue Meldungen und Bilder aus Bielefeld/OWL kommen hier rein.")
+    tg.photos([_test_png()], "🖼 <b>Bildtest</b>\nWenn du ein orangenes Quadrat siehst, kommen Bilder an.")
     print("sent")
     return 0
 
