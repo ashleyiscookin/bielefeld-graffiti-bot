@@ -106,8 +106,13 @@ search = [                  # graffiti subs, searched for place names
   { sub = "streetart", q = "bielefeld" },
 ]
 
-[instagram]                 # opt-in: needs keys/instagram.env (IG_SESSIONID)
+[instagram]                 # opt-in: needs keys/instagram.env (IG_SESSIONID, ideally IG_COOKIES + IG_UA)
+# accounts to follow (edit freely; unknown names just log a 404)
+accounts = ["streetart.bielefeld", "thebeautyandthestreets", "graffiti.bielefeld", "bigjosh.graffiti"]
+# hashtag search: only runs when tag_doc_id is set (web GraphQL query id; Instagram rotates these)
 tags = ["bielefeldgraffiti", "graffitibielefeld", "bielefeldstreetart", "streetartbielefeld",
         "owlgraffiti", "bielefeldtags", "guetersloh_graffiti", "herfordgraffiti"]
+tag_doc_id = ""
 min_interval_h = 2
-per_tag = 9
+pause_s = 8                 # seconds between Instagram requests
+per_source = 9

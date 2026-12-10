@@ -193,7 +193,8 @@ def collect(cfg: dict, env: dict, st: State | None, only: str, tg: Telegram | No
             items += reddit.fetch(cfg.get("reddit", {}), env)
         except Exception as e:  # noqa: BLE001
             print(f"reddit: {e}", file=sys.stderr)
-    if want("instagram") and env.get("IG_SESSIONID"):
+    # dry runs touch Instagram only when asked for explicitly (--only instagram); its interval guard always applies
+    if want("instagram") and env.get("IG_SESSIONID") and (not dry or only):
         items += run_instagram(cfg.get("instagram", {}), env, st, tg, dry)
     return items
 
@@ -207,9 +208,9 @@ def run_instagram(cfg: dict, env: dict, st: State | None, tg: Telegram | None, d
         if time.time() - float(st.get("ig_last", "0")) < cfg.get("min_interval_h", 2) * 3600:
             return []
     try:
+        if st:
+            st.set("ig_last", str(time.time()))   # also on dry runs, so tests can't hammer Instagram
         res = instagram.fetch(cfg, env)
-        if st and not dry:
-            st.set("ig_last", str(time.time()))
         return res
     except instagram.InstagramAuthError as e:
         print(f"instagram: {e}", file=sys.stderr)
