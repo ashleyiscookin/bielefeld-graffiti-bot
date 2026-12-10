@@ -5,8 +5,8 @@
 name: graffiti-bot
 on:
   schedule:
-    # every 20 min (user's choice 2026-12-10). Each run bills >=1 Actions minute: 72 runs/day ~ 2160 min/month,
-    # just over the 2000 free minutes for private repos. GitHub may delay/skip scheduled runs under load.
+    # every 20 min. Repo is public (2026-12-10) → Actions minutes unlimited. Public repos: GitHub disables
+    # scheduled workflows after 60 days without repo activity (re-enable in the Actions tab). Runs may be delayed.
     - cron: "7,27,47 * * * *"
   workflow_dispatch:
 concurrency:

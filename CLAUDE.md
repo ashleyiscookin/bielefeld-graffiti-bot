@@ -1,8 +1,8 @@
 # bielefeld-graffiti-bot
 
 Bot that pushes Bielefeld/OWL graffiti news and photos of new pieces to the user's phone via **ntfy** push (ntfy.sh, no account); Telegram optional later (DM).
-Runs in the **cloud**: GitHub Actions, private repo ashleyiscookin/bielefeld-graffiti-bot, `.github/workflows/bot.yml`
-(every 20 min at :07/:27/:47, ~2160 of 2000 free min/month; secret NTFY_TOPIC; dedupe state via Actions cache).
+Runs in the **cloud**: GitHub Actions, **public** repo ashleyiscookin/bielefeld-graffiti-bot, `.github/workflows/bot.yml`
+(every 20 min at :07/:27/:47, unlimited minutes because public; disabled by GitHub after 60 days without commits; secret NTFY_TOPIC; dedupe state via Actions cache).
 The local systemd user timer (`systemd/`) still exists but is **disabled** — don't run both, or every push arrives twice.
 Plan: ~/.claude/plans/create-a-telegram-bot-wobbly-fox.md (approved 2026-12-09).
 
