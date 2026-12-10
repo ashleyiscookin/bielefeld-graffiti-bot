@@ -1,0 +1,50 @@
+# Cloud run of the graffiti bot (GitHub Actions, private repo only: the run log shows titles/links).
+# Secrets (repo Settings → Secrets → Actions): NTFY_TOPIC (required); optional BOT_TOKEN + CHAT_ID,
+# REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET. Instagram stays off in the cloud (datacenter IP → account lock risk).
+# state.sqlite (dedupe) is carried between runs via the Actions cache.
+name: graffiti-bot
+on:
+  schedule:
+    - cron: "*/20 * * * *"     # GitHub may delay/skip runs under load
+  workflow_dispatch:
+concurrency:
+  group: graffiti-bot
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Restore dedupe state
+        uses: actions/cache/restore@v4
+        with:
+          path: state.sqlite
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - name: Write keys from secrets
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+        run: |
+          umask 077; mkdir -p keys
+          [ -n "$NTFY_TOPIC" ] && printf 'NTFY_TOPIC=%s\n' "$NTFY_TOPIC" > keys/ntfy.env
+          [ -n "$BOT_TOKEN" ] && printf 'BOT_TOKEN=%s\nCHAT_ID=%s\n' "$BOT_TOKEN" "$CHAT_ID" > keys/telegram.env
+          [ -n "$REDDIT_CLIENT_ID" ] && printf 'REDDIT_CLIENT_ID=%s\nREDDIT_CLIENT_SECRET=%s\n' "$REDDIT_CLIENT_ID" "$REDDIT_CLIENT_SECRET" > keys/reddit.env
+          true
+      - run: python bot.py
+      - name: Save dedupe state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.sqlite
+          key: state-${{ github.run_id }}
